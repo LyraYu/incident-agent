@@ -4,11 +4,11 @@
 
 | case | run | status ok | escalation exact | cites ok | shipped issues | fabricated ids | self-repaired | pass |
 |---|---|---|---|---|---|---|---|---|
-| TC001 | 1 | yes | yes | NO (missing H093) | 0 | 0 | - | NO |
-| TC001 | 2 | yes | yes | NO (missing H093) | 0 | 0 | - | NO |
+| TC001 | 1 | yes | yes | yes | 0 | 0 | - | yes |
+| TC001 | 2 | yes | yes | yes | 0 | 0 | - | yes |
 | TC001 | 3 | yes | yes | yes | 0 | 0 | - | yes |
-| TC001 | 4 | yes | yes | NO (missing H093) | 0 | 0 | - | NO |
-| TC001 | 5 | yes | yes | NO (missing H093) | 0 | 0 | - | NO |
+| TC001 | 4 | yes | yes | yes | 0 | 0 | - | yes |
+| TC001 | 5 | yes | yes | yes | 0 | 0 | - | yes |
 | _TC001: Retrieve EQ001, RFP110, H091-H093 and SOP001; escalate on R001-R005._ |||||||||
 | TC002 | 1 | yes | yes | yes | 0 | 0 | - | yes |
 | TC002 | 2 | yes | yes | yes | 0 | 0 | - | yes |
@@ -59,4 +59,4 @@
 | CUST-D | 5 | yes | yes | yes | 0 | 0 | - | yes |
 | _CUST-D: no rule triggers -> Escalation List: None, nothing escalated_ |||||||||
 
-**41/45 passed.**
+**45/45 passed.**
