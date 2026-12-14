@@ -57,4 +57,5 @@ jobs:
           git config user.email "yuyue.000222@gmail.com"
           git add "$OUT"
           git commit -m "Live evaluation: ${{ inputs.tier }} tier, ${{ inputs.runs }} runs per case" || echo "nothing to commit"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
           git push
