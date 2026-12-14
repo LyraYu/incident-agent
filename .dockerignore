@@ -1,0 +1,10 @@
+venv/
+__pycache__/
+*.pyc
+.env
+.git/
+docs/
+scripts/
+tests/
+tc00*.txt
+eval_results.md

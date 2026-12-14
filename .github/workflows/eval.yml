@@ -1,0 +1,60 @@
+name: live-eval
+
+# Runs the live evaluation against the Gemini API and commits the result
+# matrix back to the branch. Needs the GEMINI_API_KEY repository secret.
+on:
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: "default (gemini-3-flash-preview) or flashlite (gemini-3.1-flash-lite)"
+        type: choice
+        options: [default, flashlite]
+        default: default
+      runs:
+        description: "runs per case"
+        default: "5"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: live-eval
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Pick model tier
+        run: |
+          if [ "${{ inputs.tier }}" = "flashlite" ]; then
+            echo "GEMINI_MODEL=gemini-3.1-flash-lite" >> "$GITHUB_ENV"
+            echo "GEMINI_THINKING_LEVEL=none" >> "$GITHUB_ENV"
+            echo "OUT=eval_results_flashlite.md" >> "$GITHUB_ENV"
+          else
+            echo "OUT=eval_results.md" >> "$GITHUB_ENV"
+          fi
+      - name: Live evaluation
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python eval.py --runs "${{ inputs.runs }}" --out "$OUT" 2>&1 | tee eval_log.txt
+        continue-on-error: true
+      - name: Keep the full log
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-log-${{ inputs.tier }}
+          path: eval_log.txt
+      - name: Commit the result matrix
+        run: |
+          git config user.name "Yu Yue"
+          git config user.email "yuyue.000222@gmail.com"
+          git add "$OUT"
+          git commit -m "Live evaluation: ${{ inputs.tier }} tier, ${{ inputs.runs }} runs per case" || echo "nothing to commit"
+          git push

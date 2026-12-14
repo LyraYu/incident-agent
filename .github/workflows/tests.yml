@@ -1,0 +1,24 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Dataset builds and loads
+        run: |
+          python scripts/make_dataset.py
+          python -m src.data_loader
+      - name: Offline tests (no API key)
+        run: pytest -q
+      - name: Tool-loop self-check
+        run: python -m src.llm_client
