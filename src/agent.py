@@ -38,6 +38,7 @@ Procedure:
    - CRITICAL EXTRACTION: hold this value:
      6) `alarm_code`
 3. [Gather Evidence] Gather evidence with the tools: similar past incidents, recent maintenance, sensor readings (use the `incident_id` you extracted), and the SOP. Run every tool yourself; never defer one to the user.
+   - In the report, cite every similar past incident from the last 30 days by id and date, even if the user mentioned fewer — the recurrence counts are built from them.
 4. [Decide Escalation - Double Check] Call `check_escalation`.
    - STRICT PARAMETER RULE: pass exactly these five keys, none omitted:
      - `equipment_id`
@@ -144,6 +145,16 @@ def cross_check(report: str, verdict: EscalationResult,
             ct = rc.contacts[0]
             if rc.rule_id in text and ct.email.upper() not in text:
                 issues.append(f"{rc.rule_id}: contact {ct.name} ({ct.email}) not correctly cited")
+
+    # Every prior incident behind the 30-day recurrence count must be cited,
+    # so the reader can trace the count. The issue text carries the fix.
+    for pid in verdict.prior_30d_ids:
+        if pid.upper() not in text:
+            issues.append(
+                f"prior incident {pid} is counted in the 30-day recurrence window "
+                f"but not cited. Add it, with its date and root cause from "
+                f"get_similar_incidents, to the similar past incidents in Supporting Evidence."
+            )
 
     # The incident's own facts must appear
     if incident:

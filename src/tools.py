@@ -223,10 +223,11 @@ def get_sensor_readings(incident_id: str) -> list[SensorReading]:
 
 def _count_recurrences(
     equipment_id: str, alarm_code: str, incident_ts: pd.Timestamp
-) -> tuple[int, int]:
+) -> tuple[int, int, list[str]]:
     """Count prior same-equipment, same-alarm incidents in trailing
     calendar-day windows anchored at incident_ts. Strictly-before rows only;
-    the current incident is added in check_escalation."""
+    the current incident is added in check_escalation. Also returns the ids
+    of the priors inside the 30-day window, newest first."""
     df = get_sheets()["incident_history"]
     eq = equipment_id.strip().upper()
     code = alarm_code.strip().upper()
@@ -238,8 +239,9 @@ def _count_recurrences(
     day = incident_ts.normalize()
     days = same["timestamp"].dt.normalize()
     count_7d = int((days >= day - pd.Timedelta(days=7)).sum())
-    count_30d = int((days >= day - pd.Timedelta(days=30)).sum())
-    return count_7d, count_30d
+    in_30d = same[days >= day - pd.Timedelta(days=30)]
+    ids_30d = list(in_30d.sort_values("timestamp", ascending=False)["incident_id"])
+    return count_7d, len(ids_30d), ids_30d
 
 
 def _resolve_role(target_role: str) -> list[EngineerContact]:
@@ -348,7 +350,7 @@ def check_escalation(
     code = alarm.alarm_code if alarm else alarm_code.strip().upper()
     severity = alarm.severity if alarm else None
 
-    prior_7d, prior_30d = _count_recurrences(eq_id, code, ts)
+    prior_7d, prior_30d, prior_ids = _count_recurrences(eq_id, code, ts)
     # +1: the current incident itself counts.
     count_7d, count_30d = prior_7d + 1, prior_30d + 1
 
@@ -363,6 +365,7 @@ def check_escalation(
         incident_timestamp=str(ts),
         count_7d=count_7d,
         count_30d=count_30d,
+        prior_30d_ids=prior_ids,
         requires_escalation=any(
             c.triggered and c.level == "escalate" for c in checks
         ),

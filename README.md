@@ -38,7 +38,7 @@ src/
   api.py          # FastAPI shell: investigate, follow-up sessions, report views
   ui.py           # engineer-facing web page (investigate + follow-up in one place)
 tests/
-  test_agent.py   # 14 offline tests (sheet cases, extra scenarios, guardrails)
+  test_agent.py   # 15 offline tests (sheet cases, extra scenarios, guardrails)
 eval.py           # live evaluation harness -> eval_results.md
 eval_results.md   # committed evaluation matrix (default tier, 40/40)
 eval_results_flashlite.md   # stress-tier matrix (36/40)
@@ -154,7 +154,7 @@ Each case below is tested via both the offline tests and the live evaluation.
 ## Testing
 
 ```bash
-pytest -q                    # 14 offline tests, no API key, ~5 s
+pytest -q                    # 15 offline tests, no API key, ~5 s
 python eval.py               # live evaluation, all 9 cases -> eval_results.md
 python eval.py --runs 3      # stability check
 python -m src.llm_client     # offline self-check of the tool loop

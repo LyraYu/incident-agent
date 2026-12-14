@@ -124,6 +124,9 @@ class EscalationResult(BaseModel):
     incident_timestamp: str
     count_7d: int
     count_30d: int
+    # Prior incidents behind the 30-day count (ids, newest first). The report
+    # must cite each one: a count the reader cannot trace is not evidence.
+    prior_30d_ids: list[str] = []
     requires_escalation: bool
     rule_checks: list[RuleCheck]
 

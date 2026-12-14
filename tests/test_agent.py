@@ -69,7 +69,7 @@ def test_tc002_infer_alarm_no_over_escalation():
                        incident_timestamp="2026-09-15 11:05",
                        downtime_minutes=22, affected_lot="LOT2107")]
     report = ("# Incident Report INC002 — SLF140 (Slurry Flow Low) on EQ002, "
-              "lot LOT2107. R005 notify aisha.karim@example.com. SOP004.")
+              "lot LOT2107. R005 notify aisha.karim@example.com. Earlier: H094. SOP004.")
     r = investigate("CMP-04 slurry warning...", loop_fn=_loop(report, trace))
     assert r.status == "report"
     assert r.escalation.alarm_code == "SLF140"
@@ -168,6 +168,23 @@ def test_cross_check_flags_missing_triggered_rule_with_exact_fix():
     assert any("R005" in i for i in issues)
     joined = " ".join(issues)
     assert "Aisha Karim" in joined and "aisha.karim@example.com" in joined
+
+
+def test_cross_check_flags_uncited_prior_in_30_day_window():
+    """The 30-day count for INC001 includes H093 (18 days earlier). A report
+    that cites only last week's two cases must be flagged by id."""
+    verdict = check_escalation(equipment_id="EQ001", alarm_code="RFP110",
+                               incident_timestamp="2026-09-15 09:40",
+                               downtime_minutes=52, affected_lot="LOT2104")
+    assert verdict.prior_30d_ids == ["H092", "H091", "H093"]
+    incident = {"incident_id": "INC001", "alarm_code": "RFP110",
+                "affected_lot": "LOT2104"}
+    report = ("# Incident Report INC001 — RFP110 on EQ001, lot LOT2104. "
+              "R001 kevin.goh@example.com; R002 rachel.teo@example.com; "
+              "R003 hannah.lim@example.com; R004 vendor.support@example.com; "
+              "R005 aisha.karim@example.com. History H091, H092. SOP001.")
+    issues = cross_check(report, verdict, incident)
+    assert len(issues) == 1 and "H093" in issues[0]
 
 
 def test_reflection_repairs_flagged_report():
