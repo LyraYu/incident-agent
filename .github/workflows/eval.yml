@@ -1,7 +1,11 @@
 name: live-eval
 
 # Runs the live evaluation against the Gemini API and commits the result
-# matrix back to the branch. Needs the GEMINI_API_KEY repository secret.
+# matrix to main. Needs the GEMINI_API_KEY repository secret.
+#
+# Start it from the Actions tab (pick the tier), or by pushing a tag:
+#   git tag eval-default-1 && git push origin eval-default-1
+#   git tag eval-flashlite-1 && git push origin eval-flashlite-1
 on:
   workflow_dispatch:
     inputs:
@@ -13,12 +17,14 @@ on:
       runs:
         description: "runs per case"
         default: "5"
+  push:
+    tags: ["eval-default-*", "eval-flashlite-*"]
 
 permissions:
   contents: write
 
 concurrency:
-  group: live-eval-${{ inputs.tier }}
+  group: live-eval-${{ inputs.tier || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -34,7 +40,18 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Pick model tier
         run: |
-          if [ "${{ inputs.tier }}" = "flashlite" ]; then
+          TIER="${{ inputs.tier }}"
+          if [ -z "$TIER" ]; then
+            case "$GITHUB_REF_NAME" in eval-flashlite-*) TIER=flashlite ;; *) TIER=default ;; esac
+          fi
+          echo "TIER=$TIER" >> "$GITHUB_ENV"
+          echo "RUNS=${{ inputs.runs || '5' }}" >> "$GITHUB_ENV"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "TARGET=main" >> "$GITHUB_ENV"
+          else
+            echo "TARGET=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          fi
+          if [ "$TIER" = "flashlite" ]; then
             echo "GEMINI_MODEL=gemini-3.1-flash-lite" >> "$GITHUB_ENV"
             echo "GEMINI_THINKING_LEVEL=none" >> "$GITHUB_ENV"
             echo "OUT=eval_results_flashlite.md" >> "$GITHUB_ENV"
@@ -44,18 +61,23 @@ jobs:
       - name: Live evaluation
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: python eval.py --runs "${{ inputs.runs }}" --out "$OUT" 2>&1 | tee eval_log.txt
+        run: python eval.py --runs "$RUNS" --out "$OUT" 2>&1 | tee eval_log.txt
         continue-on-error: true
       - name: Keep the full log
         uses: actions/upload-artifact@v4
         with:
-          name: eval-log-${{ inputs.tier }}
+          name: eval-log-${{ github.run_number }}
           path: eval_log.txt
       - name: Commit the result matrix
+        # Results go on top of the newest main, so a run that started on an
+        # older commit cannot conflict with results pushed in the meantime.
         run: |
+          cp "$OUT" "$RUNNER_TEMP/out.md"
           git config user.name "Yu Yue"
           git config user.email "yuyue.000222@gmail.com"
+          git fetch origin "$TARGET"
+          git checkout -B "$TARGET" "origin/$TARGET"
+          cp "$RUNNER_TEMP/out.md" "$OUT"
           git add "$OUT"
-          git commit -m "Live evaluation: ${{ inputs.tier }} tier, ${{ inputs.runs }} runs per case" || echo "nothing to commit"
-          git pull --rebase origin "${GITHUB_REF_NAME}"
-          git push
+          git commit -m "Live evaluation: $TIER tier, $RUNS runs per case" || echo "nothing to commit"
+          git push origin "$TARGET"
