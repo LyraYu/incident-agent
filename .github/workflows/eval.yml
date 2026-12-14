@@ -18,7 +18,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: live-eval
+  group: live-eval-${{ inputs.tier }}
   cancel-in-progress: false
 
 jobs:
