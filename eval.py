@@ -89,8 +89,10 @@ def score_run(case_id, result, expect):
     else:
         escalation_ok = None  # clarification cases have no verdict
     cite = MUST_CITE.get(case_id)
+    missing = []
     if cite and result.report:
-        cited_ok = all(token in result.report.upper() for token in cite)
+        missing = sorted(t for t in cite if t not in result.report.upper())
+        cited_ok = not missing
     else:
         cited_ok = None
     issues = result.cross_check_issues or []
@@ -99,7 +101,7 @@ def score_run(case_id, result, expect):
     passed = (status_ok and escalation_ok in (True, None)
               and cited_ok in (True, None) and not issues)
     return {"status_ok": status_ok, "escalation_ok": escalation_ok,
-            "cited_ok": cited_ok, "issues": len(issues),
+            "cited_ok": cited_ok, "missing": missing, "issues": len(issues),
             "fabricated": fabricated, "repaired": repaired, "pass": passed}
 
 
@@ -129,7 +131,8 @@ def main():
             failed += 0 if row["pass"] else 1
             lines.append(
                 f"| {case_id} | {run} | {fmt(row['status_ok'])} "
-                f"| {fmt(row['escalation_ok'])} | {fmt(row['cited_ok'])} "
+                f"| {fmt(row['escalation_ok'])} | {fmt(row['cited_ok'])}"
+                f"{' (missing ' + ', '.join(row['missing']) + ')' if row['missing'] else ''} "
                 f"| {row['issues']} | {row['fabricated']} "
                 f"| {'yes' if row['repaired'] else '-'} | {fmt(row['pass'])} |")
         lines.append(f"| _{case_id}: {note}_ |||||||||")
