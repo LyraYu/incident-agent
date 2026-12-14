@@ -184,13 +184,16 @@ the `affected_lot` parameter in roughly half of all runs — which, if trusted,
 silently drops a notification rule. With the verdict computed from the
 record, the same fault is caught by the cross-check and repaired.
 
-**B. The cross-check tests only determinable faults.** Four checks, each with
+**B. The cross-check tests only determinable faults.** Five checks, each with
 a ground truth: (1) every id cited in the report exists in the dataset; the
 prefix pattern is derived from the dataset's own ids rather than hand-listed,
 so a new prefix appearing in the data is covered without a code change;
 (2) every triggered rule appears in the report; (3) each cited rule carries
-the correct contact email; (4) the incident's own id, alarm code, and lot
-appear. Prose wording is deliberately out of scope (see Limitations).
+the correct contact email; (4) every prior incident behind the 30-day
+recurrence count is cited, so the reader can trace the count (the rule
+engine returns these ids with the verdict); (5) the incident's own id, alarm
+code, and lot appear. Prose wording is deliberately out of scope (see
+Limitations).
 
 **C. Reflection is bounded and verified.** One pass that fixes only what was
 flagged, adopted only if the issue count strictly decreases. This keeps the
@@ -278,45 +281,51 @@ natural language), and an externalized session store with expiry.
 
 ## 6. Testing and reliability evidence
 
-**Offline tests** (`pytest -q`, no API key, ~5 s): twelve tests — the five
-official cases asserted on verdict rule sets, escalation semantics, and a
-clean cross-check; the additional scenarios (unknown alarm, minimal input,
-no open incident); a follow-up answer scan; and guardrail tests that pin the
-safety net itself — a report missing a triggered rule or citing a fabricated
-engineer id must be flagged (with the exact corrective line), and the
-reflection pass must repair it and write the corrected report back into the
-session.
+**Offline tests** (`pytest -q`, no API key, ~5 s): fifteen tests. They cover
+the five test cases in the dataset (verdict rule sets, escalation semantics,
+a clean cross-check), the extra scenarios (unknown alarm, minimal input, no
+open incident, no rule triggered, severity alone), a follow-up answer scan,
+and guardrail tests for the safety net itself: a report that misses a
+triggered rule, cites a fabricated engineer id, or leaves out a prior
+incident from the 30-day count must be flagged with the exact corrective
+line, and the reflection pass must repair it and write the corrected report
+back into the session. The same tests run on GitHub Actions on every push.
 
-**Live evaluation** (`python eval.py --runs 5`): all eight cases were run
-five times against each model tier with identical code, prompts, and
-deterministic scoring. Both matrices are committed
-(`eval_results.md`, `eval_results_flashlite.md`) and regenerable with one
-command.
+**Live evaluation** (`python eval.py --runs 5`): all nine cases were run five
+times against each model tier with the same code, prompts and deterministic
+scoring. The runs were made on GitHub Actions (`live-eval` workflow); both
+matrices are committed (`eval_results.md`, `eval_results_flashlite.md`).
 
 | | `gemini-3.1-flash-lite` (stress) | `gemini-3-flash-preview` (default) |
 |---|---|---|
-| runs | 40 (8 cases × 5) | 40 (8 cases × 5) |
-| passed | 36/40 | 40/40 |
-| escalation verdict correct | 40/40 | 40/40 |
+| runs | 45 (9 cases × 5) | 45 (9 cases × 5) |
+| passed | 43/45 | 45/45 |
+| escalation verdict correct (report runs) | 35/35 | 35/35 |
 | fabricated ids shipped | 0 | 0 |
-| **silent wrong reports** | **0** | **0** |
-| self-repaired by reflection | 5 runs | 0 |
-| failures (all visible in the matrix) | 4 × missing explicit-correction phrasing (CUST-A) | — |
+| issues shipped in a report | 0 | 0 |
+| repaired by the reflection pass | 4 runs | 0 |
+| failures (all visible in the matrix) | 2 × CUST-A report did not name the user's wrong alarm code | — |
 
-What failed matters more than how many: across all eighty scored runs, every
-failure was a prose-level citation obligation — precisely localized by the
-scorer — and none touched the deterministic layer. The verdict, the
-escalation contacts, and every cited identifier were correct in all 80 runs.
-The weak tier also exercised the safety net five times (reports shipped
-clean after repair), while the explicit-correction phrasing shows the
-expected tier gap: 5/5 on the default model, 1/5 on the weak one — a
-prompt-enforced behaviour, measured rather than assumed.
+Every failure was a citation in the prose, found by the scorer, and none
+touched the deterministic layer: the verdict, the escalation contacts and
+every cited id were correct in all 90 runs. The CUST-A gap (stating the
+correction explicitly) is a prompt-level behaviour and shows the expected
+difference between tiers: 5/5 on the default model, 3/5 on the weak one.
 
-Earlier development-time batches (30+ runs focused on the weakest case)
-observed the weak tier omitting a required verdict parameter in roughly half
-of all runs; that observation motivated the verdict-by-construction design
-in decision A.
+**What the synthetic dataset found.** In the first run on this dataset, the
+default model passed 41/45. All four failures were in TC001: the report
+cited the two repeats from last week but left out a third, 18 days earlier.
+That third incident is what lifts the 30-day count to four and triggers
+R004, so a reader could not check the escalation against the report. The
+original dataset never showed this, because all of its repeats fell within
+one week. The fix followed the design principle: the rule engine now returns
+the ids behind the 30-day count, the cross-check requires each of them, and
+the prompt asks for them. After the fix, TC001 passed 5/5 on both tiers; on
+the weak tier three of those runs were repaired by the reflection pass after
+the cross-check flagged them. Before the fix, the weak tier passed TC001
+only 1/5.
 
-Live outputs were additionally verified field-by-field against the dataset
-(sensor values, engineer ids and emails, history ids and dates, maintenance
-records, SOP steps) during batch review.
+Earlier development-time batches (30+ runs on the weakest case) showed the
+weak tier leaving out a required verdict parameter in about half of all
+runs; that observation led to the verdict-by-construction design in
+decision A.

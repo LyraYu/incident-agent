@@ -21,8 +21,8 @@ incident record itself (never transcribed by the model); a cross-check
 validates every id, escalation contact, and incident fact in the report
 against the dataset; and a single reflection pass asks the model to fix only
 the specific issues found. The result: even under a deliberately weak model,
-errors are absent, auto-repaired, or explicitly visible in
-`cross_check_issues` — never silent. Architecture, trade-offs, and
+errors in identifiers, escalation facts and the verdict are absent,
+auto-repaired, or explicitly visible in `cross_check_issues` — never silent. Architecture, trade-offs, and
 stress-test data are in the design document.
 
 ## Project structure
@@ -40,12 +40,15 @@ src/
 tests/
   test_agent.py   # 15 offline tests (sheet cases, extra scenarios, guardrails)
 eval.py           # live evaluation harness -> eval_results.md
-eval_results.md   # committed evaluation matrix (default tier, 40/40)
-eval_results_flashlite.md   # stress-tier matrix (36/40)
+eval_results.md   # committed evaluation matrix (default tier, 45/45)
+eval_results_flashlite.md   # stress-tier matrix (43/45)
 DESIGN.md         # design document
 Dockerfile        # container packaging (one-command startup)
 scripts/
   make_dataset.py # builds the synthetic dataset (fixed seed)
+.github/workflows/
+  tests.yml       # offline tests on every push
+  eval.yml        # live evaluation on demand (both model tiers)
 data/
   plant_dataset.xlsx
 requirements.txt
@@ -162,11 +165,13 @@ python -m src.llm_client     # offline self-check of the tool loop
 
 The committed matrices show 5 runs per case on both model tiers, scored
 deterministically on status, exact escalation rule set, required citations,
-shipped issues, and fabricated ids: **40/40** on the default tier
-(`eval_results.md`) and **36/40** on the deliberately weak stress tier
-(`eval_results_flashlite.md`) — the escalation verdict was correct in all 80
-runs and zero errors shipped silently on either tier. See the design
-document, section 6.
+shipped issues, and fabricated ids: **45/45** on the default tier
+(`eval_results.md`) and **43/45** on the deliberately weak stress tier
+(`eval_results_flashlite.md`). The escalation verdict was correct in every
+run on both tiers, and no fabricated id was shipped. The evaluation runs on
+GitHub Actions (`live-eval` workflow, needs the `GEMINI_API_KEY` secret); the
+offline tests run on every push. See the design document, section 6, for
+the numbers and for the gap this dataset exposed and how it was closed.
 
 ## How correctness is guaranteed
 
@@ -175,7 +180,8 @@ document, section 6.
   step for the model to get wrong.
 - **Cross-check against ground truth.** Every id cited in the report is
   verified against the dataset; every triggered rule and its contact must
-  appear correctly; the incident's own facts must be present.
+  appear correctly; every prior incident behind the 30-day recurrence count
+  must be cited; the incident's own facts must be present.
 - **Reflection.** If the cross-check finds issues, the model is asked once to
   fix exactly those issues; the fix is adopted only if it is non-empty and
   strictly reduces the issue count.
