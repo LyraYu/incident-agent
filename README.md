@@ -119,6 +119,11 @@ is at http://localhost:8000/ui. Endpoints:
 | `GET /ui` | engineer-facing web page: describe an incident, read the report, ask follow-ups |
 | `GET /health` | health check |
 
+Every call that reaches the model counts against a small usage cap, so the
+service can be left open as a public demo: 6 calls per visitor per hour and
+80 per day in total by default (`DEMO_PER_IP_PER_HOUR`, `DEMO_PER_DAY`). When
+the cap is reached, the page says so and the API answers 429.
+
 ```bash
 curl -X POST http://localhost:8000/investigate \
   -H "Content-Type: application/json" \
