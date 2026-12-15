@@ -6,6 +6,7 @@ investigate()/follow_up(); this file only renders.
 """
 
 import html
+import logging
 import uuid
 from urllib.parse import quote
 
@@ -32,6 +33,7 @@ class FollowUpRequest(BaseModel):
 
 
 router = APIRouter()
+log = logging.getLogger("uvicorn.error")
 
 GITHUB = "https://github.com/LyraYu/incident-agent"
 
@@ -144,6 +146,7 @@ def ui_home(request: Request, text: str = "") -> str:
     try:
         result = investigate(req.text, history=history)
     except Exception:
+        log.exception("investigation failed")
         return _page(text=html.escape(req.text), body=_card("**The model did not answer.** It may be busy, or the demo may be over its free quota. Please try again in a minute."), intro=True)
     if result.status == "needs_clarification":
         return _page(text=html.escape(req.text), body=_card(result.clarification), intro=True)
@@ -166,6 +169,7 @@ def ui_follow_up(request: Request, session_id: str, question: str) -> str:
     try:
         answer, issues = follow_up(req.question, history)
     except Exception:
+        log.exception("follow-up failed")
         return _page(body=_card("**The model did not answer.** It may be busy, or the demo may be over its free quota. Please try again in a minute.") + _FOLLOWUP_FORM.format(sid=session_id))
     body = (_card(answer, issues) + _FOLLOWUP_FORM.format(sid=session_id))
     return _page(body=body)
