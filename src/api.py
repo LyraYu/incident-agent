@@ -6,12 +6,13 @@ call the same investigate(); batch-test results apply to both.
 import uuid
 
 import markdown
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from src.agent import follow_up, investigate
 from src.models import InvestigationResult
+from src.quota import enforce
 from src.ui import SESSIONS, FollowUpRequest, IncidentRequest, router as ui_router
 
 app = FastAPI(title="Incident Investigation Agent")
@@ -24,7 +25,7 @@ class FollowUpResponse(BaseModel):
 
 
 @app.post("/investigate", response_model=InvestigationResult)
-def investigate_incident(req: IncidentRequest) -> InvestigationResult:
+def investigate_incident(req: IncidentRequest, request: Request) -> InvestigationResult:
     """Investigate a free-text incident description.
 
     Returns a structured report with an escalation verdict, cross-check
@@ -32,6 +33,7 @@ def investigate_incident(req: IncidentRequest) -> InvestigationResult:
     or a clarification request (session_id stays null) if the equipment or
     alarm cannot be identified.
     """
+    enforce(request)
     history: list = []
     result = investigate(req.text, history=history)
     if result.status == "report":
@@ -41,25 +43,28 @@ def investigate_incident(req: IncidentRequest) -> InvestigationResult:
 
 
 @app.post("/follow_up", response_model=FollowUpResponse)
-def follow_up_incident(req: FollowUpRequest) -> FollowUpResponse:
+def follow_up_incident(req: FollowUpRequest, request: Request) -> FollowUpResponse:
     """Ask a follow-up question about a previous investigation session."""
     history = SESSIONS.get(req.session_id)
     if history is None:
         raise HTTPException(status_code=404, detail="unknown or expired session_id")
+    enforce(request)
     answer, issues = follow_up(req.question, history)
     return FollowUpResponse(answer=answer, issues=issues)
 
 
 @app.post("/investigate/report", response_class=PlainTextResponse)
-def investigate_report_only(req: IncidentRequest) -> str:
+def investigate_report_only(req: IncidentRequest, request: Request) -> str:
     """Plain-text report only — the human-readable view of /investigate."""
+    enforce(request)
     r = investigate(req.text)
     return r.report if r.status == "report" else r.clarification
 
 
 @app.get("/report/demo", response_class=HTMLResponse)
-def report_demo(text: str = Query(min_length=1, max_length=2000)) -> str:
+def report_demo(request: Request, text: str = Query(min_length=1, max_length=2000)) -> str:
     """Rendered HTML view of the report — open directly in a browser."""
+    enforce(request)
     r = investigate(text)
     body = r.report if r.status == "report" else r.clarification
     return ("<article style='max-width:52rem;margin:2rem auto;"
