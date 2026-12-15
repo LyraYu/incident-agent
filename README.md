@@ -11,6 +11,10 @@ The plant data is synthetic. Every tool, vendor, person, lot and sensor
 reading in `data/plant_dataset.xlsx` is made up, and
 `scripts/make_dataset.py` rebuilds the workbook from a fixed seed.
 
+**Try it online:** [moonravenstudio-incident-agent.hf.space](https://moonravenstudio-incident-agent.hf.space/) runs this code on a Hugging Face Space. Pick one of the examples, or describe an incident on one of the eight machines. A run takes one to two minutes.
+
+![A report from the online demo](docs/demo_report.jpg)
+
 ## Design in one paragraph
 
 The LLM runs the whole investigation in a single tool loop — identifying the
